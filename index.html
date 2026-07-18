@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Weryfikacja Dostępu</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #f4f4f9;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+            text-align: center;
+            max-width: 400px;
+            width: 100%;
+        }
+        h2 { color: #333; }
+        p { color: #666; font-size: 14px; line-height: 1.5; }
+        button {
+            background-color: #007bff;
+            color: white;
+            border: none;
+            padding: 12px 20px;
+            font-size: 16px;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: background 0.2s;
+            width: 100%;
+            margin-top: 15px;
+        }
+        button:hover { background-color: #0056b3; }
+        button:disabled { background-color: #cccccc; cursor: not-allowed; }
+        #status {
+            margin-top: 15px;
+            font-weight: bold;
+            color: #d9534f;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h2>Weryfikacja Tożsamości</h2>
+        <p>Aby uzyskać dostęp do zawartości tego linku, wymagane jest potwierdzenie obecności przed kamerą.</p>
+        <p><strong>Uwaga:</strong> Po kliknięciu przycisku i zezwoleniu na dostęp w przeglądarce, nagrywanie rozpocznie się natychmiast.</p>
+        
+        <button id="startBtn">Zezwól na kamerę i rozpocznij</button>
+        <button id="stopBtn" disabled>Zakończ nagrywanie</button>
+        
+        <div id="status">Status: Oczekiwanie na weryfikację</div>
+    </div>
+
+    <script>
+        let mediaRecorder;
+        let recordedChunks = [];
+        
+        const startBtn = document.getElementById('startBtn');
+        const stopBtn = document.getElementById('stopBtn');
+        const statusText = document.getElementById('status');
+
+        startBtn.addEventListener('click', async () => {
+            try {
+                // 1. Wywołanie okienka z prośbą o dostęp
+                const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+                
+                // Zmiana stanu przycisków i statusu
+                startBtn.disabled = true;
+                stopBtn.disabled = false;
+                statusText.style.color = "#5cb85c";
+                statusText.innerText = "Status: NAGRYWANIE W TOKU...";
+
+                // 2. Inicjalizacja rejestratora obrazu
+                mediaRecorder = new MediaRecorder(stream);
+
+                // 3. Zbieranie danych wideo
+                mediaRecorder.ondataavailable = (event) => {
+                    if (event.data.size > 0) {
+                        recordedChunks.push(event.data);
+                    }
+                };
+
+                // 4. Co dzieje się po zakończeniu nagrania
+                mediaRecorder.onstop = () => {
+                    const blob = new Blob(recordedChunks, { type: 'video/webm' });
+                    recordedChunks = [];
+                    
+                    // Automatyczne pobranie pliku na dysk (symulacja zapisu)
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = 'weryfikacja_wideo.webm';
+                    a.click();
+
+                    statusText.style.color = "#0275d8";
+                    statusText.innerText = "Status: Nagranie zapisane! Oczekiwanie na decyzję administratora.";
+                };
+
+                // 5. NATYCHMIASTOWY start nagrywania po kliknięciu "Zezwól"
+                mediaRecorder.start();
+
+            } catch (err) {
+                console.error("Błąd lub brak zgody:", err);
+                statusText.style.color = "#d9534f";
+                statusText.innerText = "Status: Odmowa dostępu. Nie możesz wejść.";
+                alert("Musisz zezwolić na dostęp do kamery, aby przejść dalej.");
+            }
+        });
+
+        stopBtn.addEventListener('click', () => {
+            // Zatrzymanie nagrywania i zwolnienie kamery
+            mediaRecorder.stop();
+            mediaRecorder.stream.getTracks().forEach(track => track.stop());
+            
+            stopBtn.disabled = true;
+        });
+    </script>
+</body>
+</html>
